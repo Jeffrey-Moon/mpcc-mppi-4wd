@@ -1,0 +1,194 @@
+% MEAM 5170 final report, group 15. Build: latexmk -pdf report.tex
+% Numbers: ../poster/numbers.tex (poster/figures.py, from results/). Figures: ../figures/.
+\documentclass[10pt,twocolumn]{article}
+\usepackage[letterpaper,margin=0.75in,columnsep=0.3in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{graphicx,xcolor,booktabs,amsmath,cite,enumitem,caption}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=1pt,topsep=2pt,leftmargin=1.2em}
+\graphicspath{{../figures/}}
+\input{../poster/numbers.tex}
+\newcommand{\fig}[3][\columnwidth]{\begin{figure}[t]\centering\IfFileExists{../figures/#2.pdf}{\includegraphics[width=#1]{#2}}{\fbox{pending: \detokenize{#2}}}\caption{#3}\label{fig:#2}\end{figure}}
+\newcommand{\figw}[2]{\begin{figure*}[t]\centering\IfFileExists{../figures/#1.pdf}{\includegraphics[width=\textwidth]{#1}}{\fbox{pending: \detokenize{#1}}}\caption{#2}\label{fig:#1}\end{figure*}}
+
+\title{\bfseries When Does MPCC Stop Winning?\\[2pt]\large Gradient-based vs.\ sampling-based MPC at the friction limit on Penn Electric Racing's 4WD car}
+\author{Jeffrey Moon\\ MEAM 5170, Fall 2026, Group 15}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Driverless race cars choose between gradient-based model predictive contouring control (MPCC) and sampling-based model predictive path integral control (MPPI). We compare both, with and without torque vectoring, against a pure-pursuit baseline, a time-varying LQR that tracks an offline minimum-time optimum, and that optimum itself, on Penn Electric Racing's four-wheel-drive car. Every controller gets the same plant, constraints, look-ahead and an equal CMA-ES tuning budget, and is scored on held-out tracks by its gap to the optimum. Contrary to our first hypothesis, MPCC is never faster than tuned MPPI on held-out tracks; there is no friction--latency crossover; latency, not friction mismatch, is what makes online planners fail, and four-torque MPPI tolerates it best; and a simple tracker on a good offline plan beats every online planner. MPCC is the best online planner only in steady cornering (skidpad). The car and tire come from the team's own lap simulator, and we validate on a real 1\,km endurance GPS lap, the skidpad and acceleration, against both the team's simulator and a human driver.
+\end{abstract}
+
+\section{Introduction}
+At the friction limit a vehicle model is wrong and the sensor data is late. MPCC~\cite{liniger2015} optimises progress along the track with a gradient-based solver; it exploits the model but depends on its accuracy and on converging within the control period. MPPI~\cite{williams2017} samples thousands of control sequences and averages them by cost; it needs no gradients and handles non-smooth costs, but its plans are noisy and its horizon is short. A four-wheel-drive car adds a yaw-moment input (torque vectoring, TV) that either method can use.
+
+\textbf{Question.} Where does MPCC stop beating MPPI as friction mismatch and latency grow, and does torque vectoring change the answer? We test three hypotheses:
+\begin{itemize}
+\item[\textbf{H1}] MPCC is faster than MPPI at nominal conditions.
+\item[\textbf{H2}] MPPI overtakes MPCC as $\mu$ mismatch and latency grow.
+\item[\textbf{H3}] Torque vectoring helps, and helps MPCC more.
+\end{itemize}
+
+\section{System}
+\fig{system}{Closed loop. The plant runs at 1\,ms; controllers at 20\,Hz behind an observation-delay queue. Offline: the minimum-time optimum (scoring and the TV-LQR plan) and CMA-ES tuning. The cone and EKF block was built but is bypassed in all results here (true state), and the allocation block is a direct load-based split.}
+\textbf{Plant.} A double-track 4WD model in JAX, integrated with RK4 at 1\,ms: body states, four wheel speeds, lagged load transfer, a Pacejka magic-formula tire on combined slip, aerodynamic downforce and drag, rolling resistance, and per-wheel motor torque, power and speed limits. The tire uses PER's tire-test fit $\mu(F_z) = 1.67 - 2.83\cdot10^{-4}F_z - 7.66\cdot10^{-8}F_z^2$ with $\mu_x = 0.87\,\mu_y$.
+
+\textbf{Car.} All parameters come from PER's lap simulator SuboptimumG: 275\,kg, $C_LA = 3.5$, $C_DA = 1.7$, CG height 0.264\,m, four 32\,Nm motors through a 10.96 gear ratio (344\,Nm per wheel), a 79\,kW battery limit (70.6\,kW at the wheels) and a 38.1\,m/s top speed. Yaw inertia and the tire's slip-curve shape are estimates.
+
+\textbf{Sensing and timing.} We built a synthetic cone detector, IMU and wheel-speed models and an EKF, but all results in this report use the true state and the known track map, so delay is the only sensing error. An observation-delay queue injects 0--150\,ms of latency.
+
+\textbf{Optimum.} A minimum-time optimal control problem on the same model (CasADi~\cite{casadi} + IPOPT~\cite{ipopt}, 1\,m spatial grid, every corner of the car inside the cones) gives $t_\text{opt}$. Each run is scored by its \emph{gap} $t/t_\text{opt} - 1$, with FS penalties of 2\,s per cone and 10\,s per off-course.
+
+\section{Controllers}
+\begin{itemize}
+\item \textbf{Pure pursuit} with a curvature speed profile and PI speed control (baseline).
+\item \textbf{MPCC}: progress-maximising contouring control on a 20\,m spatial horizon (20 stages), single-track model with a yaw-moment input, solved by acados~\cite{acados} SQP-RTI. TV on or off.
+\item \textbf{MPPI}: 1,024 samples over a 1\,s horizon in JAX. The 1-torque variant samples drive force and steer; the 4-torque variant samples all four wheel torques.
+\item \textbf{TV-LQR}: tracks the offline optimum, a near-oracle reference point.
+\item \textbf{Launch}: a value-iteration policy on a lumped longitudinal model vs.\ full torque with PI slip control.
+\end{itemize}
+The look-ahead of every planner is frozen at the 20\,m cone range. For MPCC and the 1-torque MPPI, drive force is split between the wheels by axle load; MPCC's yaw moment is added as a left--right torque difference.
+
+
+\section{Implementation}
+About 2,200 lines of Python; most modules have a runnable self-check.
+
+\textbf{Closed loop.} Every 50\,ms the controller reads the oldest observation in a delay FIFO and returns a steer angle and four wheel torques. The plant then integrates 50 RK4 steps of 1\,ms with the input held. The resulting true state joins the queue. A run ends when the requested laps are done, the car is more than 2\,m outside the track edge (DNF), or time runs out.
+
+\textbf{Plant.} The state is $[X, Y, \psi, v_x, v_y, r, \omega_{1..4}, a_x, a_y]$.
+\begin{itemize}
+\item Each wheel's normal load is static weight plus downforce $\tfrac12\rho C_LA v^2$ plus load transfer from the lagged accelerations ($\tau = 20$\,ms).
+\item The magic-formula tire on combined slip is scaled by $\mu(F_z)$.
+\item Motor torque is clipped to the torque, power and maximum-rpm limits.
+\item The 50-step loop is compiled with \texttt{jax.jit}.
+\end{itemize}
+
+\textbf{Shared prediction model.} MPCC and the 1-torque MPPI use a path-frame single-track model with a friction limit per axle; only MPCC has a yaw-moment input. The 4-torque MPPI uses a double-track version. All three assume a constant $\mu$, whereas the plant and the optimum (double-track) use the load-dependent $\mu(F_z)$, so the controllers' model is slightly wrong even at nominal friction.
+
+\textbf{MPCC} (acados).
+\begin{itemize}
+\item 20 spatial stages of 1\,m. The state is $[n, \xi, v_x, v_y, r, \delta, F_x, M_z]$, and the inputs are the rates of $\delta$, $F_x$ and $M_z$.
+\item The stage cost is time per metre plus small rate penalties.
+\item The cone footprint, per-axle friction, power and wheel-torque constraints are all soft, so the QP is always feasible.
+\item The terminal speed is bounded by the map speed profile, so the car can brake for what lies past the horizon.
+\item One SQP-RTI step per tick (Gauss--Newton, HPIPM), warm-started by shifting the last plan.
+\end{itemize}
+
+\textbf{MPPI} (JAX). Each tick:
+\begin{enumerate}[leftmargin=1.4em]
+\item draw $K = 1{,}024$ noise sequences over $H = 20$ steps, smoothed by an AR(1) filter;
+\item roll them out in parallel (\texttt{vmap} over \texttt{scan});
+\item score each by minus progress (plus a tuned reward on the end speed), with penalties for leaving the cones, friction use above a tuned \texttt{grip}, input roughness, and speed above the map profile past the look-ahead;
+\item average the sequences with weights $\exp(-(J-J_\text{min})/\lambda')$, where $\lambda'$ scales the tuned temperature by the spread of costs;
+\item apply the first input and shift the plan.
+\end{enumerate}
+
+\textbf{TV-LQR.} The optimum is resampled at 50\,ms and the plant is linearised along it. A periodic backward Riccati pass gives the gains, which are looked up by arc length rather than time, so the controller does not wind up when it falls behind the plan.
+
+\textbf{Tuning and experiments.} CMA-ES (\texttt{cma}) and every experiment run their jobs in a process pool and write one CSV row per run. Validation also saves the state traces that the speed and g-g figures read.
+
+\section{Protocol}
+\textbf{Tracks.} Random FS-rule closed tracks: 5 for tuning and 20 held out for results, frozen before tuning. PER's real tracks are used only for validation.
+
+\textbf{Tuning.} CMA-ES~\cite{cmaes}: 15 generations of 10 candidates per controller on the 5 tuning tracks (2 laps, objective $t/t_\text{opt}$, DNF = 5). For the PER car, every controller is warm-started from its placeholder-car optimum.
+
+\textbf{Experiments.}
+\begin{itemize}
+\item \textbf{E1}: 10 laps on 20 tracks at nominal conditions.
+\item \textbf{E2}: $\mu_\text{plant}/\mu_\text{model}$ 0.8--1.2 $\times$ latency 0--150\,ms on 5 tracks, 2 laps, 3 MPPI seeds. Only the plant's peak friction is scaled; every controller keeps its tuned weights and the nominal $\mu_\text{model}$. The gap is measured against the optimum at the true $\mu_\text{plant}$. Everywhere else $\mu_\text{plant} = \mu_\text{model}$.
+\item \textbf{E3}: the TV pairs within E2.
+\item \textbf{Validation}: PER endurance, skidpad and acceleration.
+\end{itemize}
+H1 is tested with a paired Wilcoxon signed-rank test over tracks both controllers finish.
+
+\section{Results}
+\fig{e1_box}{E1: gap to the optimum on 20 held-out tracks (10 laps). Finished runs below each box.}
+\textbf{E1, nominal (Fig.~\ref{fig:e1_box}).} On the placeholder car the median gaps were: TV-LQR \Noldgaptvlqr\% (\Noldfintvlqr), pure pursuit \Noldgapbaseline\% (\Noldfinbaseline), MPPI 1-torque \Noldgapmppist\% (\Noldfinmppist), MPPI 4-torque \Noldgapmppidt\% (\Noldfinmppidt) and MPCC \Noldgapmpcc\% (\Noldfinmpcc). MPCC is slower than both MPPIs by \Nolddiffmppist\ and \Nolddiffmppidt\ points ($p = \Noldpmppist$, $\Noldpmppidt$). On the PER car: TV-LQR \Npergaptvlqr\%, pure pursuit \Npergapbaseline\%, MPPI 1-torque \Npergapmppist\%, MPPI 4-torque \Npergapmppidt\%, MPCC \Npergapmpcc\%; MPCC minus MPPI is \Nperdiffmppist\ points against the 1-torque MPPI ($p = \Nperpmppist$) and \Nperdiffmppidt\ against the 4-torque MPPI ($p = \Nperpmppidt$, a tie). Pure pursuit, with its tuned speed profile, matches the best MPPI on the PER car. \textbf{H1 is not supported.}
+
+\textbf{Why $\sim$25\% from the optimum.} On the tuning tracks (Fig.~\ref{fig:diagnosis}), neither the map speed profile, the look-ahead nor the cone margin is the cause. MPPI values speed only inside its 1\,s horizon: on a straight its cost is lowest at about 70\% of the available traction. MPCC takes one damped SQP step per 50\,ms tick, so its plans accelerate gently. Adding SQP iterations and damping to MPCC's tuning space, and an end-speed reward to MPPI's, did not help: CMA-ES chose one iteration and a near-zero reward.
+\fig{diagnosis}{Diagnosis (tuning track 0, lap 2): speed of each controller against the optimum and the map speed profile.}
+
+\figw{e2_maps}{E2: median gap per controller over friction mismatch and latency ($\times$: most runs did not finish). Right: MPCC minus the better MPPI (blue: MPCC faster).}
+\textbf{E2 and E3 (Figs.~\ref{fig:e2_maps}, \ref{fig:e3_tv}).} Latency dominates, because no controller compensates for delay:
+\begin{itemize}
+\item pure pursuit fails at 50\,ms;
+\item MPCC and the 1-torque MPPI fail at 100\,ms, MPCC finishing only with extra grip;
+\item only the 4-torque MPPI still finishes at 100\,ms (14/15 at nominal friction) and partly at 150\,ms.
+\end{itemize}
+Friction 10\% below the model is survivable for the MPPIs (15/15), not for pure pursuit (0/5) or MPCC (3/5); 20\% below breaks almost everything. With more grip than modelled, everyone loses ground to the optimum, because no controller uses the extra grip. MPCC is behind the best MPPI in every cell where both finish, so the crossover of H2 never appears.
+
+Torque vectoring makes MPCC faster (30.7\% vs.\ 37.1\% at nominal) and much more robust: at 100\,ms with 10--20\% extra grip, 4/5 finish with TV and 0/5 without. Four torques cost MPPI pace at nominal conditions (37.2\% vs.\ 18.8\%) but buy delay tolerance. H3 is partly supported: TV helps robustness for both, and pace only for MPCC.
+\fig{e3_tv}{E3: torque vectoring. MPCC with TV on and off, and MPPI with four torques vs.\ one, at zero latency.}
+
+\textbf{Validation on real PER data.} The endurance track is a 1\,km GPS lap driven by a human in 65.0\,s, used as a 3\,m lane (Fig.~\ref{fig:endurance_speed}). Our optimum laps it in \Nmcoptimumfulllane\,s and SuboptimumG in \Nmclapsimpertrack\,s. Fig.~\ref{fig:waterfall} splits the difference:
+\begin{itemize}
+\item Path freedom: holding the optimum to the GPS line gives \Nmcoptimumonline\,s.
+\item The two solvers on the same line: SuboptimumG gives \Nmclapsimourtrack\,s. It is quasi-steady, with a fixed brake bias and no torque vectoring.
+\item Track representation: PER's IMU-curvature grid is 4\% longer.
+\end{itemize}
+The 22.7\,m/s endurance speed limit brings SuboptimumG to \Nmclapsimspeedlimit\,s, near the driver.
+
+Flying endurance laps: pure pursuit \Nendbaseline\,s, MPCC \Nendmpcc\,s, MPPI 4-torque \Nendmppidt\,s (median of 3 seeds) and TV-LQR \Nendtvlqr\,s. The 1-torque MPPI crashed on all 3 seeds. The MPPI 4-torque and pure pursuit laps match the human driver; on the long straights the 4-torque MPPI stays near 21\,m/s (Fig.~\ref{fig:endurance_speed}). Skidpad (FSAE scoring, mean of the left and right circle; Fig.~\ref{fig:skidpad}): TV-LQR \Nskidtvlqr\,s, MPCC \Nskidmpcc\,s, pure pursuit \Nskidbaseline\,s with 12 cones a lap, MPPI 4-torque \Nskidmppidt\,s and MPPI 1-torque \Nskidmppist\,s, against SuboptimumG's \Nsubgskid\,s and the 2026 FSAE best of \Nfsaeskid\,s. Acceleration (Fig.~\ref{fig:accel}): value iteration \Naccvalueiteration\,s and tuned PI \Naccfulltorquepi\,s, against SuboptimumG's \Nsubgaccel\,s and the FSAE best of \Nfsaeaccel\,s.
+
+\fig{endurance_speed}{PER endurance, flying lap: speed of the optimum, SuboptimumG and the controllers.}
+\fig{waterfall}{Where our endurance optimum gains on SuboptimumG, down to the real driver.}
+\fig[0.6\columnwidth]{skidpad}{Skidpad, FSAE scoring.}
+\fig{accel}{75\,m acceleration on the PER car: speed and the worst wheel's slip.}
+
+
+\textbf{Grip use: the g-g-V diagram (Fig.~\ref{fig:gg}).} A g-g diagram plots longitudinal against lateral acceleration. Every reachable point lies inside the friction envelope, and a car at the limit traces its edge.
+
+The g-g-V diagram adds speed. Downforce grows the envelope with speed, the tire's load sensitivity shrinks it, and the power limit flattens its top. From our tire and aero, ignoring load transfer and drag, the lateral limit is about 1.54\,g at 10\,m/s and 2.12\,g at 30\,m/s.
+
+Fig.~\ref{fig:gg} plots the true plant accelerations on the endurance flying laps.
+\begin{itemize}
+\item TV-LQR fills the envelope. Its 95th-percentile acceleration rises from 1.39\,g below 10\,m/s to 1.86\,g above 20\,m/s, and it brakes at 2.0\,g.
+\item MPCC and the 4-torque MPPI average 0.69\,g, against 1.22\,g for TV-LQR. Both peak near 1.3\,g in the corners (10--15\,m/s).
+\item The online planners lose on braking (0.8--1.0\,g) and at high speed. Above 20\,m/s the 4-torque MPPI uses only 0.79\,g, and it never exceeds 20.9\,m/s.
+\end{itemize}
+The time is lost mainly in braking and on the straights. A longer look-ahead did not help on the tuning tracks; the causes we found are MPCC's single damped solver step and MPPI's cost, which values speed only inside its 1\,s horizon.
+\fig[0.6\columnwidth]{gg}{Endurance flying laps: longitudinal vs.\ lateral acceleration of the plant (dotted: 1\,g and 2\,g).}
+
+\textbf{Delay follow-up (Figs.~\ref{fig:delay_why}, \ref{fig:delay_aware}).} We added two experiments after seeing E2, on the same 5 tracks and without retuning.
+\begin{itemize}
+\item \textbf{Why the 4-torque MPPI survives 100\,ms.} Swapping the tuned weights changes little: the 1-torque MPPI still finishes 0/15 and the 4-torque 15/15. Forcing equal left and right torques removes the yaw moment; it still finishes 12/15 but hits 6.8 cones per run instead of 3.8. The remaining difference is the double-track planner as a whole, whose parts we did not separate.
+\item \textbf{Delay-aware controllers.} A wrapper replays the commands already sent through the nominal double-track model and passes on the predicted current state, as in~\cite{kalaria2023}. At nominal friction MPCC and the 1-torque MPPI recover their zero-delay gap (31\% and 19\%) up to 150\,ms, so the 1-torque MPPI becomes the best online planner under delay. With 10\% less grip both MPPIs finish every run, but MPCC and pure pursuit do not. The delay is known exactly and the state is noise-free, so this is an optimistic case.
+\end{itemize}
+\fig{delay_why}{100\,ms delay, nominal friction, delay ignored: what keeps the 4-torque MPPI on the track.}
+\fig{delay_aware}{Median gap [\%] when the delay is ignored or predicted, and with 10\% less grip than assumed. Small numbers: runs finished.}
+
+\textbf{Real-time.} Serial solve-time p99: MPCC \Nrtmpcc\,ms, MPPI 1-torque \Nrtmppist\,ms, MPPI 4-torque \Nrtmppidt\,ms, all within the 50\,ms tick on one CPU core.
+
+\section{Discussion and limitations}
+\begin{itemize}
+\item MPCC's weakness here is convergence per tick, not its model: one damped SQP-RTI step on a 20-stage problem plans conservatively.
+\item MPPI's is its 1\,s horizon. Both lose about 25\% to an optimum that sees the whole lap; a tracker on that optimum loses about 3\%.
+\item The comparison is in simulation. The real-data checks show our optimum is optimistic against PER's own simulator, mainly through path freedom on a GPS line used as the track centre and the quasi-steady simulator's conservatism.
+\item Yaw inertia and the tire's slip shape are estimates. The endurance lane is the driver's line, not a surveyed cone map.
+\item The study was redesigned once after seeing E1 (week-7 diagnosis); this is disclosed, and the fixes were left to the tuner rather than hand-set.
+\end{itemize}
+
+\section{Conclusion and future work}
+Under an equal tuning budget, gradient-based MPCC never beats sampling-based MPPI on lap time over held-out tracks, and wins among online planners only in steady-state cornering. Latency, not friction mismatch, is the limit, and four-torque MPPI tolerates it best when it is ignored. Predicting over a known delay restores MPCC and the 1-torque MPPI at nominal friction, which leaves friction error as the open problem. Future work:
+\begin{itemize}
+\item delay compensation with an unknown delay and a noisy state, and online friction estimation;
+\item MPC traction control;
+\item Autocross with perception in the loop;
+\item a real speed trace from the endurance log to calibrate the tire and yaw inertia.
+\end{itemize}
+
+\begin{thebibliography}{9}\small
+\bibitem{liniger2015} A.~Liniger, A.~Domahidi, M.~Morari, ``Optimization-based autonomous racing of 1:43 scale RC cars,'' \emph{Optimal Control Applications and Methods}, 2015.
+\bibitem{williams2017} G.~Williams et al., ``Information theoretic MPC for model-based reinforcement learning,'' \emph{ICRA}, 2017.
+\bibitem{acados} R.~Verschueren et al., ``acados---a modular open-source framework for fast embedded optimal control,'' \emph{Math.\ Prog.\ Comp.}, 2022.
+\bibitem{casadi} J.~Andersson et al., ``CasADi: a software framework for nonlinear optimization and optimal control,'' \emph{Math.\ Prog.\ Comp.}, 2019.
+\bibitem{ipopt} A.~W\"achter, L.~Biegler, ``On the implementation of an interior-point filter line-search algorithm,'' \emph{Math.\ Prog.}, 2006.
+\bibitem{cmaes} N.~Hansen, ``The CMA evolution strategy: a tutorial,'' arXiv:1604.00772, 2016.
+\bibitem{kalaria2023} D.~Kalaria, Q.~Lin, J.~Dolan, ``Delay-aware robust control for safe autonomous driving and racing,'' \emph{IEEE T-ITS}, 2023.
+\end{thebibliography}
+\end{document}

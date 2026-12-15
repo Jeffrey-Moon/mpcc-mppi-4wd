@@ -1,0 +1,522 @@
+% MEAM 5170 final presentation, group 15. Build: bash build.sh. Figures: ../figures/ (poster/figures.py).
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{tgheros}
+\usepackage{tikz,amsmath,array}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{band}{HTML}{DCE6F4}
+\definecolor{deep}{HTML}{1F3A63}
+\definecolor{accent}{HTML}{E8927C}
+\definecolor{ink}{HTML}{222222}
+\definecolor{soft}{HTML}{666666}
+\graphicspath{{../figures/}{../poster/media/}}
+\input{../poster/numbers.tex}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{frametitle}{bg=band,fg=deep}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{frametitle}{\nointerlineskip\begin{beamercolorbox}[wd=\paperwidth,ht=6.6mm,dp=2.6mm,leftskip=7mm]{frametitle}\insertframetitle\end{beamercolorbox}}
+\setbeamertemplate{itemize item}{\color{accent}\rule[0.2em]{0.3em}{0.3em}}
+\setbeamertemplate{footline}{}
+\newcommand{\src}[1]{\title[{#1}]{}}                       % citations, bottom left of the slide that uses them
+\newcommand{\rf}[1]{{\normalfont\small\,[#1]}}
+\newcommand{\capt}[1]{\par{\footnotesize\color{soft}#1}}
+\newcommand{\full}[2][]{\centering\includegraphics[width=\linewidth,height=0.68\paperheight,keepaspectratio,#1]{#2}\par}
+
+\newcommand{\ev}[4]{\begin{minipage}[t]{#1\linewidth}\centering\textbf{\color{deep}#2}\\[0.8mm]#3\\[0.8mm]{\color{soft}#4}\end{minipage}}%
+
+\newcommand{\event}[1]{\begin{tikzpicture}[remember picture,overlay]\node[anchor=east,fill=accent!25,rounded corners=2pt,
+  font=\footnotesize,text=deep,inner sep=3pt] at ([xshift=-7mm,yshift=-4.6mm]current page.north east) {#1};\end{tikzpicture}}
+\begin{document}
+% ------------------------------------------------------------------------------------------------ 1
+{\src{Formula SAE Driverless Supplement 2026 [1]}
+\begin{frame}
+\begin{columns}[c]
+\begin{column}{0.47\textwidth}
+{\LARGE\bfseries\color{deep}When Does MPCC\\[1mm]Stop Winning?\par}\vspace{3mm}
+{\small Jeffrey Moon \quad MEAM 5170 \quad Group 15\par}\vspace{7mm}
+\textbf{\color{deep}Formula SAE Driverless}\rf{1}\par\vspace{1mm}
+\begin{itemize}\setlength{\itemsep}{2mm}
+\item Student-built race cars with no driver
+\item Track marked only by blue and yellow cones
+\item Four timed driving events
+\end{itemize}
+\end{column}
+\begin{column}{0.49\textwidth}
+\includegraphics[width=\linewidth]{rev11.png}
+\capt{Penn Electric Racing REV11. The study is for its four-motor successor.}
+\end{column}
+\end{columns}
+\end{frame}}
+% ------------------------------------------------------------------------------------------------ 2
+{\src{Formula SAE Rules and Driverless Supplement 2026 [1]. Trackdrive is in the rules but was not run in 2026.}
+\begin{frame}{Four driving events\rf{1}}
+\vspace{2mm}
+\centering\includegraphics[width=0.94\linewidth]{events}\par
+
+\vspace{0mm}\footnotesize
+\ev{0.22}{Acceleration}{75\,m straight}{traction at launch}\hfill
+\ev{0.27}{Skidpad}{figure 8, 2 laps each side}{steady cornering grip}\hfill
+\ev{0.22}{Autocross}{1 lap, 200 to 500\,m}{no warm-up lap}\hfill
+\ev{0.25}{Trackdrive}{10 laps, 200 to 500\,m}{main test in this study}
+
+\vspace{4mm}\centering{\small\color{deep}On autocross and trackdrive a cone costs 2\,s and leaving the track costs 10\,s\\ Trackdrive is in the rules but was not run in 2026\par}
+\end{frame}}
+% ------------------------------------------------------------------------------------------------ 3
+{\src{A winning driverless car reported about 300\,ms from cone detection to command, Kabzan et al.\ 2020 [2]}
+\begin{frame}{Problem definition}
+\begin{columns}[c]
+\begin{column}{0.38\textwidth}
+\centering\includegraphics[width=\linewidth,height=0.74\paperheight,keepaspectratio]{problem}
+\end{column}
+\begin{column}{0.58\textwidth}\small
+\textbf{\color{deep}Minimize time with penalties}
+\vspace{-3mm}\[\min_{\pi}\ \ T + 2\,N_{\mathrm{cones}} + 10\,N_{\mathrm{off}}\]
+\begin{tabular}{@{}l@{\quad}l@{}}
+Real car & $\dot x = f(x, u;\ \mu)$\\[1mm]
+Controller, 20\,Hz & $u_k = \pi\big(x(t_k - \tau);\ \hat\mu\big)$\\[1mm]
+Inputs & $u = (\delta, T_1, T_2, T_3, T_4)$\\[1mm]
+Limits & $|\delta| \le 27^\circ$, $T_i \le 344$\,Nm, 71\,kW
+\end{tabular}
+
+\vspace{3mm}
+\textbf{\color{deep}Two things go wrong}\par\vspace{1mm}
+\begin{itemize}\setlength{\itemsep}{1mm}
+\item Grip is wrong, with $\mu/\hat\mu$ from 0.8 to 1.2
+\item State is old, with $\tau$ from 0 to 150\,ms. A winning team reported about 300\,ms\,[2]
+\end{itemize}\vspace{3mm}
+\textbf{\color{deep}Question}\par\vspace{0.5mm}Who loses the least time, and when does that change?
+\end{column}
+\end{columns}
+\end{frame}}
+% ------------------------------------------------------------------------------------------------ 4
+{\src{Car parameters from PER's SuboptimumG. Yaw inertia and tire curve shape are estimates.}
+\begin{frame}{Car dynamics}
+\begin{columns}[c]
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.92,f/.style={-{Latex[length=2mm]},very thick},every node/.style={font=\small}]
+  \draw[deep!50,fill=band,rounded corners=4pt] (-0.75,-2.1) rectangle (0.75,2.1);
+  \foreach \x/\y/\a/\n in {-1.2/1.5/18/1,1.2/1.5/18/2,-1.2/-1.5/0/3,1.2/-1.5/0/4}{
+    \begin{scope}[shift={(\x,\y)},rotate=\a]
+      \draw[fill=ink!75,rounded corners=1pt] (-0.15,-0.4) rectangle (0.15,0.4);
+      \draw[f,accent] (0,0) -- (0,0.95);
+      \draw[f,deep] (0,0) -- (-0.75,0);
+    \end{scope}}
+  \node[accent!80!black] at (1.28,2.65) {$F_{x,i}$};
+  \node[deep] at (-2.2,1.5) {$F_{y,i}$};
+  \draw[dashed,soft] (-1.2,1.5) -- (-1.2,2.75);
+  \node[soft] at (-1.42,2.85) {$\delta$};
+  \fill (0,0) circle (1.6pt);
+  \draw[f] (0,0) -- (0,1.2) node[right] {$v_x$};
+  \draw[f] (0,0) -- (-0.6,0) node[above,xshift=1mm] {$v_y$};
+  \draw[f] (-0.4,-0.95) arc (215:325:0.49) node[right,xshift=-0.5mm,yshift=-1mm] {$r$};
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.6\textwidth}\small
+\textbf{\color{deep}Simulated car, four wheels and 12 states}\vspace{-2mm}
+\begin{align*}
+m(\dot v_x - r v_y) &= \textstyle\sum_i F_{x,i} - F_{\mathrm{drag}}\\
+m(\dot v_y + r v_x) &= \textstyle\sum_i F_{y,i}\\
+I_z \dot r &= \textstyle\sum_i \left(x_i F_{y,i} - y_i F_{x,i}\right)\\
+I_w \dot\omega_i &= T_i - R\,F^{\,w}_{x,i}
+\end{align*}
+\textbf{\color{deep}Tire limit, per wheel}
+\vspace{-3mm}\[\sqrt{(F^{\,w}_{x,i}/0.87)^2 + (F^{\,w}_{y,i})^2}\ \le\ \mu(F_{z,i})\,F_{z,i}\]\vspace{-3mm}
+\begin{itemize}\setlength{\itemsep}{0.8mm}
+\item Load $F_z$ shifts as the car brakes and corners
+\item Left and right torque differences turn the car
+\item Controllers use simpler models with constant $\hat\mu$
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}}
+% ------------------------------------------------------------------------------------------------ 5
+{\src{MPCC [3] \ MPPI [4] \ acados [5] \ CasADi [6] \ IPOPT [7] \ CMA-ES [8] \ JAX [9]}
+\begin{frame}{Same car, same tracks, same tuning budget}
+\centering
+\begin{tikzpicture}[b/.style={draw=deep!60,rounded corners=1.5pt,align=center,minimum height=13mm,
+    text width=34mm,font=\small},a/.style={-{Latex[length=2.2mm]},thick,deep}]
+  \node[b,fill=band] (p) {\textbf{Simulated car}\\double track, 1\,ms};
+  \node[b,fill=accent!25,right=13mm of p] (d) {\textbf{Delay}\\0 to 150\,ms};
+  \node[b,fill=band,right=13mm of d] (c) {\textbf{Controller}\\20\,Hz, 20\,m look-ahead};
+  \draw[a] (p) -- node[above,font=\scriptsize]{true state} (d);
+  \draw[a] (d) -- node[above,font=\scriptsize]{old state} (c);
+  \draw[a] (c.south) -- ++(0,-5mm) -| node[pos=0.25,below,font=\scriptsize]{steering and four wheel torques} (p.south);
+\end{tikzpicture}
+
+\vspace{3mm}
+\small
+\begin{columns}[t]
+\begin{column}{0.31\textwidth}
+\textbf{\color{deep}Built for this project}\\[1mm]
+Car model and tracks\\ Controller formulations\\ Optimal lap and experiments
+\end{column}
+\begin{column}{0.31\textwidth}
+\textbf{\color{deep}Third party}\\[1mm]
+acados [5], CasADi [6], IPOPT [7]\\ JAX [9], CMA-ES [8]\\ Car data from PER SuboptimumG
+\end{column}
+\begin{column}{0.31\textwidth}
+\textbf{\color{deep}AI usage}\\[1mm]   % JEFFREY: edit so this matches what you did
+Claude Code helped write the code, run experiments and make the figures and slides
+\end{column}
+\end{columns}
+\end{frame}}
+% ------------------------------------------------------------------------------------------------ assumptions
+{\src{Cone range and delay are placeholders until PER measures them. Parameters from PER's SuboptimumG.}
+\begin{frame}{Assumptions made before solving}
+\small
+\begin{columns}[t]
+\begin{column}{0.31\textwidth}
+\textbf{\color{deep}Sensing}\\[1mm]
+\begin{itemize}\setlength{\itemsep}{1mm}
+\item Exact state, no noise, even $v_y$
+\item Only error is delay $\tau$, in 50\,ms ticks
+\item Centerline given, cones only score hits
+\item Planners see 20\,m ahead, the assumed cone range
+\end{itemize}
+\end{column}
+\begin{column}{0.31\textwidth}
+\textbf{\color{deep}Car and track}\\[1mm]
+\begin{itemize}\setlength{\itemsep}{1.5mm}
+\item Flat track 3\,m wide, the rules minimum
+\item No wind or bumps
+\item Yaw inertia and tire curve shape are estimates
+\item Plant grip depends on load $F_z$
+\end{itemize}
+\end{column}
+\begin{column}{0.31\textwidth}
+\textbf{\color{deep}Controllers}\\[1mm]
+\begin{itemize}\setlength{\itemsep}{1.5mm}
+\item Plan with simpler models and constant $\hat\mu$
+\item Run at 20\,Hz and finish within 50\,ms
+\item Tuned on 5 tracks, tested on others
+\item The delay-aware version knows $\tau$ exactly
+\end{itemize}
+\end{column}
+\end{columns}
+\vspace{3mm}
+\centering\colorbox{band}{\parbox{0.9\textwidth}{\centering\vspace{1mm}\color{deep}Car state \ $x = (X, Y, \psi, v_x, v_y, r, \omega_{1..4}, a_x, a_y)$, \ inputs \ $u = (\delta, T_1, .., T_4)$\\[1.5mm]
+Path frame used by every controller\\[0.5mm]
+$s$ distance along the centerline, \ $n$ offset from it, \ $\xi$ heading error, \ $\kappa(s)$ curvature\vspace{1mm}}}
+\end{frame}}
+% ------------------------------------------------------------------------------------------------ controllers
+{\src{Tuned values for every controller are in the backup slides.}
+\begin{frame}{Baselines \quad Pure pursuit and TV-LQR}
+\begin{columns}[t]
+\begin{column}{0.46\textwidth}\small
+\textbf{\color{deep}Pure pursuit}\quad no optimization online\vspace{-2mm}
+\[\delta = \arctan\frac{2L\sin\alpha}{L_d},\qquad L_d = L_0 + k_v v_x\]\vspace{-4mm}
+\[a = k_p e + k_i \textstyle\int e\,dt,\qquad e = v_{\mathrm{ref}}(s + t_p v_x) - v_x\]\vspace{-4mm}
+\[v_{\mathrm{ref}}(s) \le \sqrt{c\,\hat\mu g / |\kappa(s)|}\ \text{ and accel limits}\]
+\footnotesize
+\begin{tabular}{@{}l@{\ \ }l@{}}
+$\alpha$ & angle to the centerline point $L_d$ ahead\\
+$L$ & wheelbase\\
+$c$ & share of $\hat\mu g$ the speed plan uses\\
+$T_i$ & $m a R$ split by axle load, left $=$ right
+\end{tabular}
+
+\vspace{3mm}\small
+\textcolor{deep}{\textbf{Gives}} \ steering $\delta$ and acceleration $a$ in closed form
+\end{column}
+\begin{column}{0.51\textwidth}\small
+\textbf{\color{deep}TV-LQR}\quad optimal lap offline, then track it\vspace{-2mm}
+\[z^*, u^* = \arg\min \oint \frac{ds}{\dot s}\ \ \text{s.t. dynamics, cones, limits}\]\vspace{-5mm}
+\[e = z - z^*(s),\qquad e_{k+1} \approx A_k e_k + B_k\,\Delta u_k\]\vspace{-5mm}
+\[\min_{\Delta u}\ \textstyle\sum_k e_k^\top Q e_k + \Delta u_k^\top R\,\Delta u_k\ \ \Rightarrow\ \ \Delta u_k = -K_k e_k\]\vspace{-4mm}
+\[u = u^*(s) - K(s)\,e\]
+\footnotesize
+\begin{tabular}{@{}l@{\ \ }l@{}}
+$z$ & $(n, \xi, v_x, v_y, r, \omega_{1..4}, a_x, a_y)$\\
+$u$ & $(\delta, T_1, .., T_4)$\\
+$K_k$ & backward Riccati pass around the lap\\
+Offline & CasADi and IPOPT, double-track model
+\end{tabular}
+
+\vspace{3mm}\small
+\textcolor{deep}{\textbf{Gives}} \ the lap $z^*, u^*$ and a gain $K$ for each point
+\end{column}
+\end{columns}
+\end{frame}}
+{\src{Adapted from Liniger et al.\ 2015 [3] \ acados [5]. Code in controllers/mpcc.py}
+\begin{frame}{MPCC \quad Minimize time over the next 20 m\rf{adapted from 3, solved with 5}}
+\begin{columns}[t]
+\begin{column}{0.57\textwidth}\small
+\vspace{-6mm}
+\begin{align*}
+\min_{u_0..u_{19}}\ & \int_{s}^{s+20\,\mathrm{m}} \Big(\frac{1}{\dot s} + u^\top W u\Big)\,d\sigma\\[-1mm]
+\text{s.t. }\ & \frac{dx}{d\sigma} = \frac{f(x, u;\ \kappa, \hat\mu)}{\dot s},\quad \dot s = \frac{v_x\cos\xi - v_y\sin\xi}{1 - n\kappa}\\
+& |n_c| \le \tfrac{w}{2} - r_{\mathrm{cone}} - m_c \quad\text{for each car corner}\\
+& \big(F_{x,a} \pm \tfrac{M_z}{t_w}\big)^2 + F_{y,a}^2 \le \big(\gamma\,\hat\mu F_{z,a}\big)^2\\
+& F_x v_x \le P_{\max},\quad |T_i| \le T_{\max},\quad |\delta| \le \delta_{\max}\\
+& v_x(s + 20\,\mathrm{m}) \le v_{\mathrm{ref}}(s + 20\,\mathrm{m})
+\end{align*}\par\vspace{-2mm}
+{\footnotesize\color{soft}All constraints soft, so never infeasible. 20 stages of 1\,m.\par}
+\end{column}
+\begin{column}{0.4\textwidth}\footnotesize
+\begin{tabular}[t]{@{}l@{\ \ }p{0.78\linewidth}@{}}
+$x$ & $(n, \xi, v_x, v_y, r, \delta, F_x, M_z)$\\
+$u$ & $(\dot\delta, \dot F_x, \dot M_z)$, rates\\
+$f$ & single track plus yaw moment $M_z$\\
+$F_{x,a}$ & axle $a$ share of $F_x$, by load $F_{z,a}$\\
+$F_{y,a}$ & Pacejka lateral force on axle $a$\\
+$w,\ t_w$ & track width, car track width\\
+$\gamma$ & share of $\hat\mu$ it plans to use\\
+$m_c$ & extra cone margin\\
+$v_{\mathrm{ref}}$ & speed it can still brake from
+\end{tabular}\par\vspace{4mm}
+\small\textcolor{deep}{\textbf{Solves for}} \ 20 input rates, by one SQP step per 50\,ms from the last plan\par\vspace{2mm}
+\textcolor{deep}{\textbf{Sends}} \ $\delta, F_x, M_z$ at 50\,ms ahead, split as
+$T_i = R\,\big(F_{x,a}/2 \pm M_z/(2t_w)\big)$
+\end{column}
+\end{columns}
+\end{frame}}
+{\src{Williams et al.\ [4] \ JAX [9]. Code in controllers/mppi.py}
+\begin{frame}{MPPI \quad Try 1024 random plans, average the good ones\rf{4, 9}}
+\begin{columns}[t]
+\begin{column}{0.57\textwidth}\small
+\textcolor{deep}{\textbf{Solves}} \ $\min_{U}\ \mathbb{E}\big[J(U + \varepsilon)\big]$ \ by sampling, $U = (u_0, .., u_{19})$ over 1\,s\par\vspace{2mm}
+\textbf{\color{deep}Every 50\,ms}\vspace{-1.5mm}
+\begin{enumerate}\setlength{\itemsep}{0.5mm}
+\item[1.] Sample $V_i = \mathrm{clip}(U + \varepsilon_i)$, $i = 1..1024$, smooth noise with std $\sigma$
+\item[2.] Simulate each for 20 steps and score it
+\end{enumerate}\vspace{-3mm}
+\begin{align*}
+J_i &= \textstyle\sum_k c(z_k, v_k)\; - \;w_p\big(s_H + t_{\mathrm{tail}}\min(v_{x,H}, v_{\mathrm{ref}})\big)\\
+c &= w_b \textstyle\sum_{\mathrm{corners}} (|n_c| - \ell)_+^2 + w_f \sum (\eta - \gamma)_+^2\\[-1mm]
+&\quad + w_{\Delta} \big\lVert (v_k - v_{k-1})/\sigma \big\rVert^2 + 10^4\,[\text{off track}]
+\end{align*}\vspace{-5mm}
+\begin{enumerate}\setlength{\itemsep}{0.5mm}
+\item[3.] Weight $w_i \propto \exp\!\big(-(J_i - J_{\min})/\tilde\lambda\big)$, \ $U \leftarrow \sum_i w_i V_i$
+\item[4.] Send $u_0$, shift $U$ by one step
+\end{enumerate}
+\end{column}
+\begin{column}{0.4\textwidth}\footnotesize
+\begin{tabular}[t]{@{}l@{\ \ }l@{\ \ }l@{}}
+& \textbf{\color{deep}1-torque} & \textbf{\color{deep}4-torque}\\[0.5mm]
+Model & single track & double track\\
+$u$ & $(\delta, F_x)$ & $(\delta, T_1, .., T_4)$\\
+$\eta$ per & axle & wheel
+\end{tabular}\par\vspace{4mm}
+\begin{tabular}[t]{@{}l@{\ \ }p{0.75\linewidth}@{}}
+$z$ & $(s, n, \xi, v_x, v_y, r, a_x, a_y)$\\
+$\eta$ & $\sqrt{F_x^2 + F_y^2}/(\hat\mu F_z)$, grip used\\
+$\ell$ & allowed offset from the centerline\\
+$\tilde\lambda$ & $\lambda\,(\mathrm{median}\,J - J_{\min})$\\
+$w_p$ & value of progress\\
+$t_{\mathrm{tail}}$ & value of end speed past 1\,s
+\end{tabular}
+\end{column}
+\end{columns}
+\end{frame}}
+% ------------------------------------------------------------------------------------------------ tuning
+{\src{CMA-ES [8], pycma library. Code in tuning.py. Values in the backup slides.}
+\begin{frame}{Tuning \quad Same budget for every controller\rf{8}}
+\begin{columns}[t]
+\begin{column}{0.47\textwidth}\small
+\textcolor{deep}{\textbf{Objective}}, averaged over 5 tuning tracks\vspace{-2mm}
+\[\min_{\theta}\ \frac{1}{5}\sum_{j=1}^{5}\frac{T_j(\theta) + 2N_{\mathrm{cones}} + 10N_{\mathrm{off}}}{T^{\mathrm{opt}}_j}\]\par\vspace{-1mm}
+{\footnotesize 2 laps from a standing start (TV-LQR flying), correct grip, no delay. A run that does not finish scores 5, worse than any finish.\par}
+\vspace{2mm}
+\textcolor{deep}{\textbf{Search}}\\[1mm]
+\begin{itemize}\setlength{\itemsep}{1mm}
+\item CMA-ES, 15 rounds of 10, 150 candidates
+\item Parameters scaled to 0 to 1
+\item Each MPPI version tuned on its own
+\item Tested only on 20 different tracks
+\end{itemize}
+\end{column}
+\begin{column}{0.49\textwidth}\small
+\textcolor{deep}{\textbf{What is tuned}}\\[1.5mm]
+\footnotesize\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.7\linewidth}@{}}
+Pure pursuit & look-ahead $L_0, k_v$, speed share $c$, PI gains, preview $t_p$\\
+TV-LQR & $Q$ weights on $n, \xi, v_y, r$ and $R$ on steering\\
+MPCC & rate weights $W$, grip share $\gamma$, cone margin, SQP steps 1 to 3, damping\\
+MPPI & noise $\sigma$, temperature $\lambda$, weights $w_p, w_f, w_\Delta$, $\gamma$, margin, $t_{\mathrm{tail}}$
+\end{tabular}
+
+\vspace{4mm}\small
+\textcolor{deep}{\textbf{Not tuned separately}}\\[1mm]
+MPCC without torque vectoring uses the MPCC values with $M_z = 0$
+\end{column}
+\end{columns}
+\end{frame}}
+% ------------------------------------------------------------------------------------------------ 6
+{\src{20 unseen tracks, 10 laps each, penalties included}
+\begin{frame}{With no delay, MPCC does not win}\event{Trackdrive event \ 20 tracks, 10 laps}
+\vspace{2mm}\full{e1_slide}
+\capt{\centering TV-LQR follows an optimal lap computed offline}
+\end{frame}}
+% ------------------------------------------------------------------------------------------------ 7
+{\src{5 tracks, 2 laps, 3 random seeds for MPPI}
+\begin{frame}{Delay breaks almost everyone by 100 ms}\event{Trackdrive event \ 5 tracks, 2 laps}
+\vspace{2mm}\full{e2_slide}
+\capt{\centering Median \% slower than the optimal lap. Small numbers are runs finished. DNF is under half.}
+\end{frame}}
+% ------------------------------------------------------------------------------------------------ 8
+{\src{100\,ms delay, correct friction, 15 runs per row}
+\begin{frame}{4-torque MPPI survives because of its planner}\event{Trackdrive event \ 5 tracks, 2 laps}
+\vspace{2mm}\full{delay_why}
+\capt{\centering The double-track planner keeps the car on track. The yaw moment cuts cone hits.}
+\end{frame}}
+% ------------------------------------------------------------------------------------------------ 9
+{\src{Kalaria et al.\ 2024 [10]. Code in controllers/delay.py}
+\begin{frame}{How the controller is told about the delay\rf{10}}
+\centering
+\begin{tikzpicture}[x=17mm,a/.style={-{Latex[length=2mm]},thick,deep},every node/.style={font=\small}]
+  \draw[soft,thick] (-0.3,0) -- (4.4,0);
+  \foreach \i/\l in {0/{k-n},1/{k-n+1},3/{k-1},4/{k}} {\draw[soft,thick] (\i,-0.1) -- (\i,0.1); \node[below,soft] at (\i,-0.12) {$\l$};}
+  \node at (2,-0.3) {$\cdots$};
+  \node[draw=deep!60,fill=band,rounded corners=2pt,above] (o) at (0,0.95) {$x_{k-n}$, seen now};
+  \node[draw=deep!60,fill=accent!25,rounded corners=2pt,above] (p) at (4,0.95) {$\hat x_k$, predicted};
+  \foreach \i/\u in {0/{u_{k-n}},1/{u_{k-n+1}},3/{u_{k-1}}} \draw[a,accent!80!black] (\i,0.12) to[bend left=25] node[above,font=\scriptsize]{$\u$} (\i+1,0.12);
+  \node[soft,font=\scriptsize] at (2,-0.75) {ticks of 50\,ms, \ $n = \tau / 50\,\mathrm{ms}$};
+\end{tikzpicture}
+
+\vspace{2mm}
+\begin{columns}[t]
+\begin{column}{0.5\textwidth}\small
+\textbf{\color{deep}Predict, then plan as usual}\vspace{-2mm}
+\begin{align*}
+\hat x_{j+1} &= F(\hat x_j, u_j), \quad j = k-n, \dots, k-1\\
+u_k &= \pi(\hat x_k;\ \hat\mu)
+\end{align*}\vspace{-4mm}
+\begin{itemize}\setlength{\itemsep}{0.8mm}
+\item $\hat x_{k-n} = x_{k-n}$, the delayed state
+\item $u_j$ are the commands it already sent
+\item $F$ is 50\,ms of the 4-torque MPPI model with $\hat\mu$
+\end{itemize}
+\end{column}
+\begin{column}{0.44\textwidth}\small
+\textbf{\color{deep}What it assumes}\\[1mm]
+\begin{itemize}\setlength{\itemsep}{0.8mm}
+\item $\tau$ known exactly and fixed
+\item Same wrapper for every controller
+\item Controllers unchanged, not retuned
+\end{itemize}\vspace{2mm}
+\textbf{\color{deep}Check}\\[1mm]
+With the true car as $F$, a delayed run matches the zero-delay run exactly
+\end{column}
+\end{columns}
+\end{frame}}
+{\src{State prediction as in Kalaria et al.\ 2024 [10]. No retuning.}
+\begin{frame}{Knowing the delay, the problem mostly goes away\rf{10}}\event{Trackdrive event \ 5 tracks, 2 laps}
+\vspace{2mm}\full{delay_aware}
+\capt{\centering Replay the commands already sent to predict where the car is now. Median \% slower than optimal.}
+\end{frame}}
+% ------------------------------------------------------------------------------------------------ 10
+{\src{}
+\begin{frame}{What worked, what didn't, what's next}
+\begin{columns}[t]
+\begin{column}{0.31\textwidth}
+\textbf{\color{deep}Worked}\\[2mm]
+\begin{itemize}\setlength{\itemsep}{2.5mm}
+\item Offline plan with TV-LQR, 2\% from optimal
+\item Delay prediction
+\item MPCC and MPPI run in real time
+\end{itemize}
+\end{column}
+\begin{column}{0.31\textwidth}
+\textbf{\color{deep}Didn't}\\[2mm]
+\begin{itemize}\setlength{\itemsep}{2.5mm}
+\item MPCC beat MPPI only on the skidpad
+\item No online planner handled 20\% less grip
+\item Prediction cannot fix wrong friction
+\end{itemize}
+\end{column}
+\begin{column}{0.31\textwidth}
+\textbf{\color{deep}Limits and next}\\[2mm]
+\begin{itemize}\setlength{\itemsep}{2.5mm}
+\item Simulation with perfect state and known delay
+\item Estimate friction online
+\item Live perception, then the real car
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}}
+% ------------------------------------------------------------------------------------------------ conclusion
+{\src{No delay, 20 unseen tracks. Delay, 5 tracks. Simulation with perfect state and a known delay.}
+\begin{frame}{Conclusions}
+\small\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.44\textwidth}@{\quad}>{\raggedright\arraybackslash}p{0.5\textwidth}@{}}
+\textcolor{deep}{\textbf{MPCC is not the best online planner here}} & From optimal, 1-torque MPPI 19\%, MPCC 32\%. MPCC won only the skidpad\\ \noalign{\vspace{2.2mm}}
+\textcolor{deep}{\textbf{Delay matters more than the choice of controller}} & At 100\,ms, delay ignored, only 4-torque MPPI still finishes, 14 of 15 runs\\ \noalign{\vspace{2.2mm}}
+\textcolor{deep}{\textbf{Its edge comes from the double-track planner}} & Not its tuning. Its torque vectoring roughly halves cone hits\\ \noalign{\vspace{2.2mm}}
+\textcolor{deep}{\textbf{Predicting the delay removes most of the problem}} & Every controller back to about its zero-delay time at 100\,ms\\ \noalign{\vspace{2.2mm}}
+\textcolor{deep}{\textbf{Wrong grip is what remains}} & With 10\% less grip only the two MPPIs finish every run
+\end{tabular}
+
+\vspace{3mm}
+\centering\colorbox{band}{\parbox{0.9\textwidth}{\centering\vspace{1.5mm}\color{deep}Compensate for delay first, then choose the controller.\\ Then MPCC has to beat a simpler sampling planner, which it did not here.\vspace{1.5mm}}}
+\end{frame}}
+% ================================================================================================ backup
+\appendix
+{\src{}
+\begin{frame}{References}
+\footnotesize
+\begin{enumerate}\setlength{\itemsep}{0.3mm}
+\item[{[1]}] SAE International, Formula SAE Rules 2026 (v1.0, Sept 2025) and Driverless Supplement 2026 (v2.0, Nov 2025)
+\item[{[2]}] J.~Kabzan et al., AMZ Driverless: The Full Autonomous Racing System, J.~Field Robotics 37(7), 2020
+\item[{[3]}] A.~Liniger, A.~Domahidi, M.~Morari, Optimization-Based Autonomous Racing of 1:43 Scale RC Cars, Optimal Control Appl.\ Methods 36(5), 2015
+\item[{[4]}] G.~Williams et al., Information Theoretic Model Predictive Control: Theory and Applications to Autonomous Driving, IEEE T-RO 34(6), 2018
+\item[{[5]}] R.~Verschueren et al., acados: a modular open-source framework for fast embedded optimal control, Math.\ Prog.\ Comp.\ 14, 2022
+\item[{[6]}] J.~Andersson et al., CasADi: a software framework for nonlinear optimization and optimal control, Math.\ Prog.\ Comp.\ 11, 2019
+\item[{[7]}] A.~W\"achter, L.~Biegler, On the implementation of an interior-point filter line-search algorithm for large-scale nonlinear programming, Math.\ Prog.\ 106, 2006
+\item[{[8]}] N.~Hansen, The CMA Evolution Strategy: A Tutorial, arXiv 1604.00772
+\item[{[9]}] JAX, github.com/jax-ml/jax
+\item[{[10]}] D.~Kalaria, Q.~Lin, J.~Dolan, Delay-Aware Robust Control for Safe Autonomous Driving and Racing, IEEE T-ITS 25(7), 2024
+\end{enumerate}
+\end{frame}}
+{\src{CMA-ES, 150 candidates per controller on 5 tuning tracks [8]. From results/tuning/*.json}
+\begin{frame}{Backup \quad Tuned values\rf{8}}
+\footnotesize\centering
+\begin{columns}[t]
+\begin{column}{0.25\textwidth}
+\textbf{\color{deep}Pure pursuit}\\[1mm]
+\begin{tabular}{@{}ll@{}}
+$L_0$ & 1.06\,m\\ $k_v$ & 0.12\,s\\ $t_p$ & 0.21\,s\\ $k_p$ & 0.61\\ $k_i$ & 0.078\\ $c$ & 0.89
+\end{tabular}\\[4mm]
+\textbf{\color{deep}TV-LQR}\\[1mm]
+\begin{tabular}{@{}ll@{}}
+$Q$ & $n$ 62, $\xi$ 61, $v_x$ 1\\ & $v_y$ 0.42, $r$ 9.3, $\omega$ 0.04\\ $R$ & $\delta$ 211, torques $1/300^2$
+\end{tabular}
+\end{column}
+\begin{column}{0.33\textwidth}
+\textbf{\color{deep}MPCC}\\[1mm]
+\begin{tabular}{@{}ll@{}}
+$W$ & diag(3.6, 2.3e-4, 0.036)\\ $\gamma$ & 0.92\\ $m_c$ & 0.30\,m\\ SQP steps & 1\\ damping & 0.0086
+\end{tabular}
+\end{column}
+\begin{column}{0.36\textwidth}
+\textbf{\color{deep}MPPI}\\[1mm]
+\begin{tabular}{@{}lll@{}}
+& 1-torque & 4-torque\\[0.5mm]
+$\sigma_\delta$ & 0.058\,rad & 0.036\,rad\\
+$\sigma$ force & 791\,N & 37\,Nm each\\
+$w_p$ & 53 & 9.1\\
+$\lambda$ & 0.013 & 0.017\\
+$w_f$ & 889 & 219\\
+$w_\Delta$ & 0.11 & 0.015\\
+$\gamma$ & 0.89 & 0.90\\
+$\ell$ margin & 0.40\,m & 0.18\,m\\
+$t_{\mathrm{tail}}$ & 0.42\,s & 0.09\,s\\
+$w_b$ & 1000 & 1000
+\end{tabular}
+\end{column}
+\end{columns}
+\end{frame}}
+{\src{Reference lines from PER's SuboptimumG lap simulator}
+\begin{frame}{Backup \quad Real PER endurance lap}\event{FSAE endurance track}\vspace{2mm}\full{endurance_speed}
+\end{frame}}
+{\src{}
+\begin{frame}{Backup \quad Skidpad and solve time}\vspace{2mm}
+\begin{columns}[c]\begin{column}{0.5\textwidth}\includegraphics[width=\linewidth]{skidpad}\capt{\centering Skidpad event}\end{column}
+\begin{column}{0.48\textwidth}\includegraphics[width=\linewidth]{realtime}\capt{\centering Solve time per tick, measured on trackdrive}\end{column}\end{columns}
+\end{frame}}
+{\src{}
+\begin{frame}{Backup \quad Torque vectoring with no delay}\event{Trackdrive event \ 5 tracks, 2 laps}\vspace{4mm}\full{e3_tv}
+\end{frame}}
+\end{document}

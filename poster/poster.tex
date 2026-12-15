@@ -1,0 +1,150 @@
+% MEAM 5170 final poster, group 15 -- 40 x 30 in landscape.   Build: bash build.sh
+% Figures: ../figures/ (poster/figures.py). Numbers: numbers.tex (from results/). Car photo: media/rev11.png.
+\documentclass{article}
+\usepackage[paperwidth=40in,paperheight=30in,margin=0in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{tgheros}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{graphicx,xcolor,tikz,enumitem}
+\usepackage[most]{tcolorbox}
+% ---- pastel theme (matches the figure palette in poster/figures.py)
+\definecolor{band}{HTML}{DCE6F4}     % soft navy: header, box title bars
+\definecolor{deep}{HTML}{1F3A63}     % dark navy: titles
+\definecolor{accent}{HTML}{E8927C}   % salmon: bullet markers, accent line
+\definecolor{rulec}{HTML}{B8C7DB}    % pastel blue-grey: box frames
+\definecolor{boxbg}{HTML}{FBFCFE}    % near-white box body
+\definecolor{ink}{HTML}{222222}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\input{numbers.tex}
+\graphicspath{{../figures/}{media/}}
+
+% ---- layout: 0.25 in outer margins, 0.3 in gutters, three 12.96 in columns, 26.6 in tall
+\newlength{\colw}\setlength{\colw}{12.96in}
+\newlength{\colh}\setlength{\colh}{26.9in}
+\newcommand{\body}{\fontsize{28}{36}\selectfont}
+\setlist[itemize]{leftmargin=0.5in,labelsep=0.16in,itemsep=0.06in,topsep=0.04in,parsep=0pt,
+  label={\color{accent}\rule[0.2em]{0.3em}{0.3em}}}
+
+% ---- section: square pastel title bar, no frame; section titles and subheadings are the only bold text
+\newtcolorbox{sect}[2][]{enhanced,frame hidden,interior hidden,sharp corners,boxrule=0pt,
+  colbacktitle=band,coltitle=deep,fonttitle={\fontsize{44}{52}\selectfont\bfseries},
+  title={#2},toptitle=0.14in,bottomtitle=0.14in,lefttitle=0.25in,
+  left=0in,right=0in,top=0.2in,bottom=0in,boxsep=0in,before skip=0in,after skip=0.35in,before upper=\raggedright,#1}
+\newcommand{\sub}[1]{\par{\fontsize{32}{38}\selectfont\bfseries\color{deep}#1}\par\vspace{0.06in}}
+\newcommand{\fig}[2][1]{\par\centering\includegraphics[width=#1\linewidth]{#2}\par\raggedright}
+\newcommand{\half}[2]{\par\begin{minipage}[t]{0.5\linewidth}\vspace{0pt}\centering\includegraphics[width=\linewidth]{#1}\end{minipage}%
+  \begin{minipage}[t]{0.5\linewidth}\vspace{0pt}\centering\includegraphics[width=\linewidth]{#2}\end{minipage}\par}
+\newcommand{\gap}{\par\vfill}
+
+\begin{document}
+\color{ink}
+% ======================================================================= header, footer
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[band] (current page.north west) rectangle ([yshift=-2.15in]current page.north east);
+  \node[anchor=north,text=deep,align=center] at ([yshift=-0.42in]current page.north)
+    {\fontsize{70}{80}\selectfont\bfseries When Does MPCC Stop Winning?\\[0.16in]
+     \fontsize{36}{44}\selectfont\mdseries Jeffrey Moon};
+  \fill[band] (current page.south west) rectangle ([yshift=0.55in]current page.south east);
+  \node[anchor=east,text=deep] at ([xshift=-0.25in,yshift=0.275in]current page.south east)
+    {\fontsize{26}{32}\selectfont University of Pennsylvania \textperiodcentered\ MEAM 5170 Final Project
+     \textperiodcentered\ Group 15 \textperiodcentered\ Fall 2026};
+\end{tikzpicture}
+
+\vspace*{2.4in}
+\hspace*{0.25in}%
+% ======================================================================= column 1
+\begin{minipage}[t][\colh][t]{\colw}\vspace{0pt}\body\raggedright
+\begin{sect}[height=13.3in]{Motivation}
+\centering\includegraphics[width=0.44\linewidth]{rev11.png}\par\raggedright
+\gap
+\begin{itemize}
+\item In Formula Student Driverless the car drives itself through acceleration (75\,m), skidpad (figure 8), autocross (one unseen lap) and trackdrive (10 laps)
+\item Racing means driving at the tire's friction limit, where the vehicle model is least accurate and sensing adds delay
+\item MPCC solves an optimization every step, while MPPI simulates 1,024 random plans and averages the best
+\item Penn Electric Racing is moving from the rear-wheel-drive REV11 (above) to the four-wheel-drive REV12, whose four motors can also turn the car with torque (torque vectoring)
+\item Which controller should REV12 run, and when does the answer change?
+\end{itemize}
+\gap
+\sub{Hypotheses}
+\begin{itemize}
+\item H1 \quad MPCC is faster at nominal conditions \hfill rejected
+\item H2 \quad MPPI overtakes under mismatch and delay \hfill rejected
+\item H3 \quad Torque vectoring helps, MPCC more \hfill partly
+\end{itemize}
+\end{sect}
+\begin{sect}[height=12.9in]{Approach}
+\fig[0.88]{system}
+\gap
+\begin{itemize}
+\item Same plant, limits and 20\,m look-ahead for every controller
+\item Equal tuning budget of 150 candidates each (CMA-ES)
+\item Scored on 20 unseen tracks as time lost to the optimal lap
+\item REV12 car and tire data from PER's lap simulator
+\end{itemize}
+\gap
+\fig[0.93]{gallery}
+\end{sect}
+\end{minipage}%
+\hspace{0.3in}%
+% ======================================================================= column 2
+\begin{minipage}[t][\colh][t]{\colw}\vspace{0pt}\body\raggedright
+\begin{sect}[height=\colh]{Results}
+\sub{Nominal performance on 20 held-out tracks}
+\fig{e1_box}
+\begin{itemize}
+\item MPCC is never faster than MPPI, so H1 is rejected
+\item Tracking an offline optimal plan (TV-LQR) stays within \Npergaptvlqr\%
+\end{itemize}
+\gap
+\vspace{0.3in}\sub{Robustness to friction mismatch and delay}
+\fig{e2_maps}
+\gap
+\begin{minipage}[t]{0.5\linewidth}\vspace{0pt}\includegraphics[width=\linewidth]{latency}\end{minipage}%
+\begin{minipage}[t]{0.5\linewidth}\vspace{0.4in}\raggedright
+\begin{itemize}
+\item Delay, not grip error, ends the runs
+\item Only MPPI 4-torque still finishes at 100\,ms
+\item MPCC never leads in any condition, so H2 is rejected
+\end{itemize}\end{minipage}
+\gap
+\vspace{0.3in}\sub{Effect of torque vectoring}
+\fig{e3_tv}
+\begin{itemize}
+\item Helps MPCC, while for MPPI it trades pace for robustness
+\end{itemize}
+\end{sect}
+\end{minipage}%
+\hspace{0.3in}%
+% ======================================================================= column 3
+\begin{minipage}[t][\colh][t]{\colw}\vspace{0pt}\body\raggedright
+\begin{sect}[height=20.9in]{Validation on Real PER Data}
+\sub{Endurance on a 1\,km GPS lap (human driver \Ndriver\,s)}
+\fig{endurance_speed}
+\begin{itemize}
+\item MPPI 4-torque (\Nendmppidt\,s) matches the human driver, and MPCC is 10\% slower
+\end{itemize}
+\gap
+\half{gg}{waterfall}
+\begin{itemize}
+\item The tracker uses far more grip than either online planner
+\end{itemize}
+\gap
+\sub{Skidpad and acceleration}
+\half{skidpad}{accel}
+\begin{itemize}
+\item MPCC is the best online planner in steady cornering
+\end{itemize}
+\end{sect}
+\begin{sect}[height=5.65in]{Conclusions}
+\begin{itemize}
+\item MPCC never beats tuned MPPI on unseen tracks
+\item Delay, not friction error, breaks online planners, and only MPPI 4-torque survives 100\,ms, so delay compensation comes first
+\item MPCC is still the best online planner in steady cornering
+\item An offline plan with a tracker (TV-LQR) beats every online planner
+\item All controllers run in real time on one CPU core (\Nrtmpcc--\Nrtmppidt\,ms)
+\item Next steps are delay compensation, autocross with live perception and tests on REV12
+\end{itemize}
+\end{sect}
+\end{minipage}
+\end{document}

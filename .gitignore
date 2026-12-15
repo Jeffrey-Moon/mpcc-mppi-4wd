@@ -1,0 +1,26 @@
+# environments and build output
+.venv/
+.venv_subg/
+__pycache__/
+*.egg-info/
+build/
+c_generated_code/
+acados_ocp*.json
+
+# LaTeX intermediates (the PDFs are kept)
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.synctex.gz
+
+# Penn Electric Racing data (car, tracks, lap-sim output): regenerate with tools/per_import.py
+data/per/
+
+# large or regenerable run output; summaries, CSVs and tuned weights are kept
+results/**/*.npz
+results/**/*.pkl

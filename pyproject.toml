@@ -1,0 +1,6 @@
+[project]
+name = "mpcc-mppi-4wd"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["numpy", "scipy", "jax", "matplotlib", "casadi", "cma"]
+# acados_template: editable install from ~/workspace/acados (C library built there)

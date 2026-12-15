@@ -1,0 +1,3 @@
+controller,time,peak_slip,vi_predicted
+value_iteration,3.984,2.4335348435813273,3.8395166628687774
+full_torque_pi,4.071,11.767480046199317,3.8395166628687774
